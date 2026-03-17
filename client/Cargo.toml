@@ -1,0 +1,32 @@
+[package]
+name = "carwash-client"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+leptos = { version = "0.8", features = ["csr"] }
+gloo-net = "0.6"
+gloo-timers = { version = "0.3", features = ["futures"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["console"] }
+js-sys = "0.3"
+base64 = "0.22"
+borsh = { workspace = true }
+solana-pubkey = { workspace = true }
+solana-instruction = { workspace = true }
+carwash-helpers = { workspace = true }
+carwash-sdk = { path = "../crates/generated/carwash-sdk" }
+bs58 = "0.5"
+getrandom = { version = "0.2", features = ["js"] }
+console_error_panic_hook = "0.1"
+console_log = "0.2"
+log = "0.4"
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = false

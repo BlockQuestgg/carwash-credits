@@ -1,0 +1,35 @@
+[workspace]
+resolver = "2"
+members = [
+    "program",
+    "tests",
+    "client",
+    "crates/generated/carwash-sdk",
+    "crates/carwash-helpers",
+    "tools/cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.dependencies]
+star_frame = "0.29"
+bytemuck = "1"
+borsh = { version = "1", features = ["derive"] }
+solana-pubkey = { version = "3", features = ["sha2", "borsh", "curve25519"] }
+pinocchio = "0.10"
+litesvm = "0.9"
+solana-keypair = "3"
+solana-signer = "3"
+solana-message = "3"
+solana-transaction = "3"
+solana-instruction = "3"
+solana-clock = "3"
+solana-rpc-client = "3"
+solana-sdk = "3"
+carwash-helpers = { path = "crates/carwash-helpers" }
+clap = { version = "4", features = ["derive"] }
+ron = "0.9"
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }

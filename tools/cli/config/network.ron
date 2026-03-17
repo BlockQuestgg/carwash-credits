@@ -1,0 +1,6 @@
+(
+    rpc_url: "http://localhost:8899",
+    program_so_path: "target/deploy/carwash.so",
+    wash_price_lamports: 10_000_000,
+    claim_window_seconds: 300,
+)

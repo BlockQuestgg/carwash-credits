@@ -1,0 +1,11 @@
+(
+    locations: [
+        (name: "Downtown Phoenix"),
+        (name: "Scottsdale"),
+        (name: "Mesa East"),
+    ],
+    customers: [
+        (credits: 5, create_receipt: true),
+        (credits: 10, create_receipt: false),
+    ],
+)

@@ -1,0 +1,17 @@
+[package]
+name = "carwash"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[features]
+default = []
+idl = ["star_frame/idl"]
+
+[dependencies]
+star_frame = { workspace = true }
+bytemuck = { workspace = true }
+borsh = { workspace = true }
+solana-pubkey = { workspace = true }

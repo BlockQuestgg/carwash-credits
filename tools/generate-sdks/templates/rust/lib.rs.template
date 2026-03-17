@@ -1,0 +1,8 @@
+//! {{DESCRIPTION}}
+//!
+//! Program ID: `{{PROGRAM_ID}}`
+
+pub mod generated;
+
+pub use generated::*;
+pub use generated::programs::{{PROGRAM_ID_CONST}};

@@ -1,0 +1,37 @@
+# Environment secrets
+.env
+.env.*
+
+# Rust and Solana BPF build artifacts
+/target/
+
+# Node.js (Codama SDK tooling)
+tools/generate-sdks/node_modules/
+tools/generate-sdks/dist/
+tools/generate-sdks/package-lock.json
+
+# Client (Vite + wasm-pack)
+client/dist/
+client/pkg/
+client/node_modules/
+
+# mdBook build output
+book/book/
+
+# Surfpool runtime data
+.surfpool/
+runbooks/
+txtx.yml
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# OS files
+.DS_Store
+
+# Editor
+*.swp
+*.swo
+*~
+.idea/
+.vscode/

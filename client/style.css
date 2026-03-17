@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+/* CarWash brand theme */
+@theme {
+    --color-cw-yellow: #FFD700;
+    --color-cw-blue: #1E3A5F;
+    --color-cw-light: #F5F5F5;
+    --color-cw-dark: #2E2E2E;
+}

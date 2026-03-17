@@ -1,0 +1,5 @@
+[network]
+rpc_url = "http://localhost:8899"
+
+[programs]
+carwash = { path = "target/deploy/carwash.so" }

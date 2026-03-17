@@ -1,0 +1,2363 @@
+{
+  "kind": "programNode",
+  "name": "carwashWash",
+  "publicKey": "CWash11111111111111111111111111111111111111",
+  "version": "0.1.0",
+  "docs": [
+    "The Car Wash Credits Solana program.",
+    "",
+    "Manages anonymous customer profiles, wash credit purchases into",
+    "vaults, and a two-phase operator claim flow for redeeming credits",
+    "at car wash locations."
+  ],
+  "accounts": [
+    {
+      "kind": "accountNode",
+      "name": "customerAccount",
+      "docs": [
+        "An anonymous customer profile linked to a wallet.",
+        "",
+        "Stores no personal data -- only the owning wallet and aggregate",
+        "lifetime statistics. Created once per wallet via CreateCustomer."
+      ],
+      "data": {
+        "kind": "structTypeNode",
+        "fields": [
+          {
+            "kind": "structFieldTypeNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 8,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            },
+            "defaultValue": {
+              "kind": "bytesValueNode",
+              "data": "eca5220c86238ea9",
+              "encoding": "base16"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "authority",
+            "docs": [
+              "The wallet that owns this customer profile."
+            ],
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "totalPurchased",
+            "docs": [
+              "Lifetime total of wash credits purchased across all transactions."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "totalRedeemed",
+            "docs": [
+              "Lifetime total of wash credits redeemed (claimed receipts only)."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "createdAt",
+            "docs": [
+              "Unix timestamp when this customer profile was created."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "i64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "bump",
+            "docs": [
+              "PDA bump seed."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          }
+        ]
+      },
+      "pda": {
+        "kind": "pdaLinkNode",
+        "name": "customerAccount"
+      },
+      "discriminators": [
+        {
+          "kind": "fieldDiscriminatorNode",
+          "name": "discriminator",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "kind": "accountNode",
+      "name": "locationAccount",
+      "docs": [
+        "A car wash location registered in the program.",
+        "",
+        "Each location has a name, an active/inactive flag, and tracks",
+        "lifetime redemption counts. Locations are created by the admin",
+        "and referenced during wash redemption and claim flows."
+      ],
+      "data": {
+        "kind": "structTypeNode",
+        "fields": [
+          {
+            "kind": "structFieldTypeNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 8,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            },
+            "defaultValue": {
+              "kind": "bytesValueNode",
+              "data": "379ecd501b04e95a",
+              "encoding": "base16"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "state",
+            "docs": [
+              "The CarWashState PDA this location belongs to."
+            ],
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "name",
+            "docs": [
+              "Human-readable location name, UTF-8 encoded and null-padded."
+            ],
+            "type": {
+              "kind": "arrayTypeNode",
+              "item": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "count": {
+                "kind": "fixedCountNode",
+                "value": 32
+              }
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "locationId",
+            "docs": [
+              "Unique location identifier assigned from `state.next_location_id`."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "totalRedemptions",
+            "docs": [
+              "Lifetime count of claimed washes at this location."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "isActive",
+            "docs": [
+              "Whether this location is active. 1 = active, 0 = inactive."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "bump",
+            "docs": [
+              "PDA bump seed."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          }
+        ]
+      },
+      "pda": {
+        "kind": "pdaLinkNode",
+        "name": "locationAccount"
+      },
+      "discriminators": [
+        {
+          "kind": "fieldDiscriminatorNode",
+          "name": "discriminator",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "kind": "accountNode",
+      "name": "operatorAccount",
+      "docs": [
+        "A keyring of authorized operator wallets for a specific location.",
+        "",
+        "Operators are wallets authorized to claim pending wash receipts at",
+        "their assigned location. The admin manages this keyring via",
+        "AddOpsKey / RemoveOpsKey instructions. Operator instructions pass",
+        "a `key_index` argument and the program validates that the signer",
+        "matches `ops_keys[key_index]`.",
+        "",
+        "This is an unsized account because the ops_keys list grows dynamically."
+      ],
+      "data": {
+        "kind": "structTypeNode",
+        "fields": [
+          {
+            "kind": "structFieldTypeNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 8,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            },
+            "defaultValue": {
+              "kind": "bytesValueNode",
+              "data": "4108862057fe5bd4",
+              "encoding": "base16"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "location",
+            "docs": [
+              "The Location PDA this operator set belongs to."
+            ],
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "admin",
+            "docs": [
+              "Authority who manages this keyring (must equal `state.admin`)."
+            ],
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "opsKeys",
+            "docs": [
+              "Dynamic list of authorized operator wallet public keys."
+            ],
+            "type": {
+              "kind": "arrayTypeNode",
+              "item": {
+                "kind": "publicKeyTypeNode"
+              },
+              "count": {
+                "kind": "prefixedCountNode",
+                "prefix": {
+                  "kind": "numberTypeNode",
+                  "format": "u32",
+                  "endian": "le"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "pda": {
+        "kind": "pdaLinkNode",
+        "name": "operatorAccount"
+      },
+      "discriminators": [
+        {
+          "kind": "fieldDiscriminatorNode",
+          "name": "discriminator",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "kind": "accountNode",
+      "name": "carWashStateAccount",
+      "docs": [
+        "Global program configuration account.",
+        "",
+        "Every non-admin instruction must reference this account to read",
+        "operational parameters (pricing, claim window, pause flag). A single",
+        "singleton account holds all operational config for simplicity.",
+        "",
+        "This is an unsized account because it contains a dynamic list of",
+        "accepted SPL token mints."
+      ],
+      "data": {
+        "kind": "structTypeNode",
+        "fields": [
+          {
+            "kind": "structFieldTypeNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 8,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            },
+            "defaultValue": {
+              "kind": "bytesValueNode",
+              "data": "ca5a737f97746957",
+              "encoding": "base16"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "admin",
+            "docs": [
+              "Master admin wallet -- the only key that can update this account."
+            ],
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "adminOperator",
+            "docs": [
+              "Operator PDA that acts as the global admin operations keyring."
+            ],
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "treasury",
+            "docs": [
+              "SOL/token destination wallet for wash credit purchases."
+            ],
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "washPriceLamports",
+            "docs": [
+              "Price per single wash credit in lamports."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "claimWindowSeconds",
+            "docs": [
+              "Number of seconds operators have to claim a pending receipt",
+              "before it can be expired via crank."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "i64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "ceaseOps",
+            "docs": [
+              "Operations pause flag. 1 = all guarded operations paused, 0 = normal."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "nextLocationId",
+            "docs": [
+              "Auto-incrementing counter for assigning unique location IDs."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "acceptedMints",
+            "docs": [
+              "SPL token mints accepted for wash credit purchases.",
+              "Empty list means SOL-only mode (v1 default)."
+            ],
+            "type": {
+              "kind": "arrayTypeNode",
+              "item": {
+                "kind": "publicKeyTypeNode"
+              },
+              "count": {
+                "kind": "prefixedCountNode",
+                "prefix": {
+                  "kind": "numberTypeNode",
+                  "format": "u32",
+                  "endian": "le"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "pda": {
+        "kind": "pdaLinkNode",
+        "name": "carWashStateAccount"
+      },
+      "discriminators": [
+        {
+          "kind": "fieldDiscriminatorNode",
+          "name": "discriminator",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "kind": "accountNode",
+      "name": "receiptAccount",
+      "docs": [
+        "A wash redemption receipt representing a pending, claimed, or expired wash.",
+        "",
+        "Created by RedeemWash when a customer initiates a wash at a location.",
+        "Transitions through a state machine:",
+        "- **Pending (0):** Created, credits escrowed, waiting for operator claim.",
+        "- **Claimed (1):** Operator confirmed the wash via ClaimWash.",
+        "- **Expired (2):** Claim window elapsed, credits returned via CrankExpireWash."
+      ],
+      "data": {
+        "kind": "structTypeNode",
+        "fields": [
+          {
+            "kind": "structFieldTypeNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 8,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            },
+            "defaultValue": {
+              "kind": "bytesValueNode",
+              "data": "8332808ed7817c1e",
+              "encoding": "base16"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "customer",
+            "docs": [
+              "The Customer PDA associated with this receipt."
+            ],
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "vault",
+            "docs": [
+              "The Vault PDA that holds the escrowed credits."
+            ],
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "location",
+            "docs": [
+              "The Location PDA where the redemption was initiated."
+            ],
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "claimedBy",
+            "docs": [
+              "The operator wallet that claimed this receipt, or `Pubkey::default()` if unclaimed."
+            ],
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "creditsAmount",
+            "docs": [
+              "Number of wash credits covered by this receipt."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "createdAt",
+            "docs": [
+              "Unix timestamp when this receipt was created."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "i64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "expiresAt",
+            "docs": [
+              "Unix timestamp after which this receipt can be expired.",
+              "Computed as `created_at + state.claim_window_seconds`."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "i64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "receiptId",
+            "docs": [
+              "Unique receipt identifier within the parent vault."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "status",
+            "docs": [
+              "Receipt status: 0 = pending, 1 = claimed, 2 = expired."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "bump",
+            "docs": [
+              "PDA bump seed."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          }
+        ]
+      },
+      "pda": {
+        "kind": "pdaLinkNode",
+        "name": "receiptAccount"
+      },
+      "discriminators": [
+        {
+          "kind": "fieldDiscriminatorNode",
+          "name": "discriminator",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "kind": "accountNode",
+      "name": "vaultAccount",
+      "docs": [
+        "A wash credit vault belonging to a customer.",
+        "",
+        "Tracks available and escrowed credit balances. Credits move from",
+        "`balance` to `escrowed` during redemption (RedeemWash), and are",
+        "removed from `escrowed` upon claim (ClaimWash) or returned to",
+        "`balance` upon expiration (CrankExpireWash)."
+      ],
+      "data": {
+        "kind": "structTypeNode",
+        "fields": [
+          {
+            "kind": "structFieldTypeNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 8,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            },
+            "defaultValue": {
+              "kind": "bytesValueNode",
+              "data": "e6fbf1538bca5d1c",
+              "encoding": "base16"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "owner",
+            "docs": [
+              "The Customer PDA that owns this vault."
+            ],
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "balance",
+            "docs": [
+              "Available (spendable) wash credits."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "escrowed",
+            "docs": [
+              "Credits currently locked in pending receipts."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "nextReceiptId",
+            "docs": [
+              "Auto-incrementing counter for assigning unique receipt IDs."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "lastPurchaseTs",
+            "docs": [
+              "Unix timestamp of the most recent credit purchase."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "i64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "lastRedeemTs",
+            "docs": [
+              "Unix timestamp of the most recent wash redemption."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "i64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "bump",
+            "docs": [
+              "PDA bump seed."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          }
+        ]
+      },
+      "pda": {
+        "kind": "pdaLinkNode",
+        "name": "vaultAccount"
+      },
+      "discriminators": [
+        {
+          "kind": "fieldDiscriminatorNode",
+          "name": "discriminator",
+          "offset": 0
+        }
+      ]
+    }
+  ],
+  "instructions": [
+    {
+      "kind": "instructionNode",
+      "name": "addLocation",
+      "docs": [
+        "Arguments for the [`AddLocation`] instruction."
+      ],
+      "accounts": [
+        {
+          "kind": "instructionAccountNode",
+          "name": "admin",
+          "isWritable": true,
+          "isSigner": true,
+          "docs": [
+            "The admin wallet. Must match `state.admin`. Funds account creation."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "state",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The CarWashState PDA (read next_location_id, verify admin)."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "location",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The Location PDA to be created. Seeds provided from instruction validate arg."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "operator",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The Operator PDA to be created for this location."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "systemProgram",
+          "isWritable": false,
+          "isSigner": false,
+          "docs": [
+            "The Solana system program."
+          ],
+          "defaultValue": {
+            "kind": "publicKeyValueNode",
+            "publicKey": "11111111111111111111111111111111"
+          }
+        }
+      ],
+      "arguments": [
+        {
+          "kind": "instructionArgumentNode",
+          "name": "discriminator",
+          "defaultValueStrategy": "omitted",
+          "type": {
+            "kind": "fixedSizeTypeNode",
+            "size": 8,
+            "type": {
+              "kind": "bytesTypeNode"
+            }
+          },
+          "defaultValue": {
+            "kind": "bytesValueNode",
+            "data": "5a32fc721ac748ae",
+            "encoding": "base16"
+          }
+        },
+        {
+          "kind": "instructionArgumentNode",
+          "name": "name",
+          "docs": [
+            "Human-readable location name (UTF-8, null-padded to 32 bytes)."
+          ],
+          "type": {
+            "kind": "arrayTypeNode",
+            "item": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "count": {
+              "kind": "fixedCountNode",
+              "value": 32
+            }
+          }
+        },
+        {
+          "kind": "instructionArgumentNode",
+          "name": "locationId",
+          "docs": [
+            "The expected location ID as le bytes for PDA derivation.",
+            "Client reads `state.next_location_id` and converts to `u64::to_le_bytes()`."
+          ],
+          "type": {
+            "kind": "arrayTypeNode",
+            "item": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "count": {
+              "kind": "fixedCountNode",
+              "value": 8
+            }
+          }
+        }
+      ],
+      "discriminators": [
+        {
+          "kind": "fieldDiscriminatorNode",
+          "name": "discriminator",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "kind": "instructionNode",
+      "name": "addOpsKey",
+      "docs": [
+        "Arguments for the [`AddOpsKey`] instruction."
+      ],
+      "accounts": [
+        {
+          "kind": "instructionAccountNode",
+          "name": "admin",
+          "isWritable": true,
+          "isSigner": true,
+          "docs": [
+            "The admin wallet. Must match `state.admin`. Funds rent if account grows."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "state",
+          "isWritable": false,
+          "isSigner": false,
+          "docs": [
+            "The CarWashState PDA (verify admin, check cease_ops)."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "operator",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The Operator PDA to add the key to. Relationship validated in body."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "systemProgram",
+          "isWritable": false,
+          "isSigner": false,
+          "docs": [
+            "The Solana system program (needed for rent normalization)."
+          ],
+          "defaultValue": {
+            "kind": "publicKeyValueNode",
+            "publicKey": "11111111111111111111111111111111"
+          }
+        }
+      ],
+      "arguments": [
+        {
+          "kind": "instructionArgumentNode",
+          "name": "discriminator",
+          "defaultValueStrategy": "omitted",
+          "type": {
+            "kind": "fixedSizeTypeNode",
+            "size": 8,
+            "type": {
+              "kind": "bytesTypeNode"
+            }
+          },
+          "defaultValue": {
+            "kind": "bytesValueNode",
+            "data": "7940537a5abe4544",
+            "encoding": "base16"
+          }
+        },
+        {
+          "kind": "instructionArgumentNode",
+          "name": "newKey",
+          "docs": [
+            "The operator wallet public key to add."
+          ],
+          "type": {
+            "kind": "publicKeyTypeNode"
+          }
+        }
+      ],
+      "discriminators": [
+        {
+          "kind": "fieldDiscriminatorNode",
+          "name": "discriminator",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "kind": "instructionNode",
+      "name": "claimWash",
+      "docs": [
+        "Arguments for the [`ClaimWash`] instruction."
+      ],
+      "accounts": [
+        {
+          "kind": "instructionAccountNode",
+          "name": "signer",
+          "isWritable": false,
+          "isSigner": true,
+          "docs": [
+            "The operator wallet claiming the wash."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "state",
+          "isWritable": false,
+          "isSigner": false,
+          "docs": [
+            "The CarWashState PDA (check cease_ops)."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "operator",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The Operator PDA (validate signer against ops_keys). Mutable for unsized data access."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "location",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The Location PDA (increment total_redemptions). Validated in body."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "customer",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The Customer PDA (increment total_redeemed). Validated in body."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "vault",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The Vault PDA (decrement escrowed). Validated in body."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "receipt",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The Receipt PDA to claim. Validated in body."
+          ]
+        }
+      ],
+      "arguments": [
+        {
+          "kind": "instructionArgumentNode",
+          "name": "discriminator",
+          "defaultValueStrategy": "omitted",
+          "type": {
+            "kind": "fixedSizeTypeNode",
+            "size": 8,
+            "type": {
+              "kind": "bytesTypeNode"
+            }
+          },
+          "defaultValue": {
+            "kind": "bytesValueNode",
+            "data": "e43032a92a355a73",
+            "encoding": "base16"
+          }
+        },
+        {
+          "kind": "instructionArgumentNode",
+          "name": "keyIndex",
+          "docs": [
+            "Index into the operator's ops_keys list to validate the signer."
+          ],
+          "type": {
+            "kind": "numberTypeNode",
+            "format": "u8",
+            "endian": "le"
+          }
+        }
+      ],
+      "discriminators": [
+        {
+          "kind": "fieldDiscriminatorNode",
+          "name": "discriminator",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "kind": "instructionNode",
+      "name": "crankExpireWash",
+      "docs": [
+        "Arguments for the [`CrankExpireWash`] instruction."
+      ],
+      "accounts": [
+        {
+          "kind": "instructionAccountNode",
+          "name": "cranker",
+          "isWritable": false,
+          "isSigner": true,
+          "docs": [
+            "Anyone can call this instruction (permissionless crank)."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "customerAuthority",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The customer's wallet to receive rent refund when receipt closes."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "vault",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The Vault PDA (return escrowed credits to balance). Validated in body."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "receipt",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The Receipt PDA to expire and close."
+          ]
+        }
+      ],
+      "arguments": [
+        {
+          "kind": "instructionArgumentNode",
+          "name": "discriminator",
+          "defaultValueStrategy": "omitted",
+          "type": {
+            "kind": "fixedSizeTypeNode",
+            "size": 8,
+            "type": {
+              "kind": "bytesTypeNode"
+            }
+          },
+          "defaultValue": {
+            "kind": "bytesValueNode",
+            "data": "e10a376080bcead0",
+            "encoding": "base16"
+          }
+        }
+      ],
+      "discriminators": [
+        {
+          "kind": "fieldDiscriminatorNode",
+          "name": "discriminator",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "kind": "instructionNode",
+      "name": "createCustomer",
+      "docs": [
+        "Arguments for the [`CreateCustomer`] instruction."
+      ],
+      "accounts": [
+        {
+          "kind": "instructionAccountNode",
+          "name": "authority",
+          "isWritable": true,
+          "isSigner": true,
+          "docs": [
+            "The user's wallet. Becomes the customer authority. Funds account creation."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "state",
+          "isWritable": false,
+          "isSigner": false,
+          "docs": [
+            "The CarWashState PDA (check cease_ops)."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "customer",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The Customer PDA to be created, derived from the user's wallet."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "vault",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The Vault PDA to be created, derived from the customer PDA."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "systemProgram",
+          "isWritable": false,
+          "isSigner": false,
+          "docs": [
+            "The Solana system program."
+          ],
+          "defaultValue": {
+            "kind": "publicKeyValueNode",
+            "publicKey": "11111111111111111111111111111111"
+          }
+        }
+      ],
+      "arguments": [
+        {
+          "kind": "instructionArgumentNode",
+          "name": "discriminator",
+          "defaultValueStrategy": "omitted",
+          "type": {
+            "kind": "fixedSizeTypeNode",
+            "size": 8,
+            "type": {
+              "kind": "bytesTypeNode"
+            }
+          },
+          "defaultValue": {
+            "kind": "bytesValueNode",
+            "data": "787a71d85fcffc93",
+            "encoding": "base16"
+          }
+        }
+      ],
+      "discriminators": [
+        {
+          "kind": "fieldDiscriminatorNode",
+          "name": "discriminator",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "kind": "instructionNode",
+      "name": "createOperator",
+      "docs": [
+        "Arguments for the [`CreateOperator`] instruction."
+      ],
+      "accounts": [
+        {
+          "kind": "instructionAccountNode",
+          "name": "admin",
+          "isWritable": true,
+          "isSigner": true,
+          "docs": [
+            "The admin wallet. Must match `state.admin`. Funds account creation."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "state",
+          "isWritable": false,
+          "isSigner": false,
+          "docs": [
+            "The CarWashState PDA (verify admin, check cease_ops)."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "location",
+          "isWritable": false,
+          "isSigner": false,
+          "docs": [
+            "The Location PDA this operator belongs to. Relationship validated in body."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "operator",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The Operator PDA to be created for the location."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "systemProgram",
+          "isWritable": false,
+          "isSigner": false,
+          "docs": [
+            "The Solana system program."
+          ],
+          "defaultValue": {
+            "kind": "publicKeyValueNode",
+            "publicKey": "11111111111111111111111111111111"
+          }
+        }
+      ],
+      "arguments": [
+        {
+          "kind": "instructionArgumentNode",
+          "name": "discriminator",
+          "defaultValueStrategy": "omitted",
+          "type": {
+            "kind": "fixedSizeTypeNode",
+            "size": 8,
+            "type": {
+              "kind": "bytesTypeNode"
+            }
+          },
+          "defaultValue": {
+            "kind": "bytesValueNode",
+            "data": "9128ee4bb5fc3b0b",
+            "encoding": "base16"
+          }
+        }
+      ],
+      "discriminators": [
+        {
+          "kind": "fieldDiscriminatorNode",
+          "name": "discriminator",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "kind": "instructionNode",
+      "name": "initializeState",
+      "docs": [
+        "Arguments for the [`InitializeState`] instruction."
+      ],
+      "accounts": [
+        {
+          "kind": "instructionAccountNode",
+          "name": "admin",
+          "isWritable": true,
+          "isSigner": true,
+          "docs": [
+            "The admin wallet that will own the program state. Also funds account creation."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "state",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The CarWashState PDA to be created."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "systemProgram",
+          "isWritable": false,
+          "isSigner": false,
+          "docs": [
+            "The Solana system program."
+          ],
+          "defaultValue": {
+            "kind": "publicKeyValueNode",
+            "publicKey": "11111111111111111111111111111111"
+          }
+        }
+      ],
+      "arguments": [
+        {
+          "kind": "instructionArgumentNode",
+          "name": "discriminator",
+          "defaultValueStrategy": "omitted",
+          "type": {
+            "kind": "fixedSizeTypeNode",
+            "size": 8,
+            "type": {
+              "kind": "bytesTypeNode"
+            }
+          },
+          "defaultValue": {
+            "kind": "bytesValueNode",
+            "data": "beabe0dbd948c7b0",
+            "encoding": "base16"
+          }
+        },
+        {
+          "kind": "instructionArgumentNode",
+          "name": "args",
+          "docs": [
+            "Combined initialization parameters."
+          ],
+          "type": {
+            "kind": "definedTypeLinkNode",
+            "name": "initializeStateArgs"
+          }
+        }
+      ],
+      "discriminators": [
+        {
+          "kind": "fieldDiscriminatorNode",
+          "name": "discriminator",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "kind": "instructionNode",
+      "name": "purchaseCredits",
+      "docs": [
+        "Arguments for the [`PurchaseCredits`] instruction."
+      ],
+      "accounts": [
+        {
+          "kind": "instructionAccountNode",
+          "name": "authority",
+          "isWritable": true,
+          "isSigner": true,
+          "docs": [
+            "The user's wallet. Must be the customer's authority. Pays SOL for credits."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "state",
+          "isWritable": false,
+          "isSigner": false,
+          "docs": [
+            "The CarWashState PDA (read wash_price_lamports, check cease_ops)."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "treasury",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The treasury wallet that receives the SOL payment."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "customer",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The Customer PDA (update total_purchased)."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "vault",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The Vault PDA (increment balance)."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "systemProgram",
+          "isWritable": false,
+          "isSigner": false,
+          "docs": [
+            "The Solana system program (needed for SOL transfer CPI)."
+          ],
+          "defaultValue": {
+            "kind": "publicKeyValueNode",
+            "publicKey": "11111111111111111111111111111111"
+          }
+        }
+      ],
+      "arguments": [
+        {
+          "kind": "instructionArgumentNode",
+          "name": "discriminator",
+          "defaultValueStrategy": "omitted",
+          "type": {
+            "kind": "fixedSizeTypeNode",
+            "size": 8,
+            "type": {
+              "kind": "bytesTypeNode"
+            }
+          },
+          "defaultValue": {
+            "kind": "bytesValueNode",
+            "data": "e45f372aa8fdded8",
+            "encoding": "base16"
+          }
+        },
+        {
+          "kind": "instructionArgumentNode",
+          "name": "quantity",
+          "docs": [
+            "Number of wash credits to purchase."
+          ],
+          "type": {
+            "kind": "numberTypeNode",
+            "format": "u64",
+            "endian": "le"
+          }
+        }
+      ],
+      "discriminators": [
+        {
+          "kind": "fieldDiscriminatorNode",
+          "name": "discriminator",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "kind": "instructionNode",
+      "name": "redeemWash",
+      "docs": [
+        "Arguments for the [`RedeemWash`] instruction."
+      ],
+      "accounts": [
+        {
+          "kind": "instructionAccountNode",
+          "name": "authority",
+          "isWritable": true,
+          "isSigner": true,
+          "docs": [
+            "The user's wallet. Must be the customer's authority. Funds receipt creation."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "state",
+          "isWritable": false,
+          "isSigner": false,
+          "docs": [
+            "The CarWashState PDA (read claim_window_seconds, check cease_ops)."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "customer",
+          "isWritable": false,
+          "isSigner": false,
+          "docs": [
+            "The Customer PDA (verify authority)."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "vault",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The Vault PDA (decrement balance, increment escrowed)."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "location",
+          "isWritable": false,
+          "isSigner": false,
+          "docs": [
+            "The Location PDA where the wash is being redeemed. Validated in body."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "receipt",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The Receipt PDA to be created. Seeds provided from instruction validate arg."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "systemProgram",
+          "isWritable": false,
+          "isSigner": false,
+          "docs": [
+            "The Solana system program."
+          ],
+          "defaultValue": {
+            "kind": "publicKeyValueNode",
+            "publicKey": "11111111111111111111111111111111"
+          }
+        }
+      ],
+      "arguments": [
+        {
+          "kind": "instructionArgumentNode",
+          "name": "discriminator",
+          "defaultValueStrategy": "omitted",
+          "type": {
+            "kind": "fixedSizeTypeNode",
+            "size": 8,
+            "type": {
+              "kind": "bytesTypeNode"
+            }
+          },
+          "defaultValue": {
+            "kind": "bytesValueNode",
+            "data": "d9bd6a9812e4bc9b",
+            "encoding": "base16"
+          }
+        },
+        {
+          "kind": "instructionArgumentNode",
+          "name": "receiptId",
+          "docs": [
+            "The expected receipt ID as le bytes for PDA derivation.",
+            "Client reads `vault.next_receipt_id` and converts to `u64::to_le_bytes()`."
+          ],
+          "type": {
+            "kind": "arrayTypeNode",
+            "item": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "count": {
+              "kind": "fixedCountNode",
+              "value": 8
+            }
+          }
+        }
+      ],
+      "discriminators": [
+        {
+          "kind": "fieldDiscriminatorNode",
+          "name": "discriminator",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "kind": "instructionNode",
+      "name": "removeOpsKey",
+      "docs": [
+        "Arguments for the [`RemoveOpsKey`] instruction."
+      ],
+      "accounts": [
+        {
+          "kind": "instructionAccountNode",
+          "name": "admin",
+          "isWritable": true,
+          "isSigner": true,
+          "docs": [
+            "The admin wallet. Must match `state.admin`."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "state",
+          "isWritable": false,
+          "isSigner": false,
+          "docs": [
+            "The CarWashState PDA (verify admin, check cease_ops)."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "operator",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The Operator PDA to remove the key from. Relationship validated in body."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "systemProgram",
+          "isWritable": false,
+          "isSigner": false,
+          "docs": [
+            "The Solana system program (needed for rent normalization)."
+          ],
+          "defaultValue": {
+            "kind": "publicKeyValueNode",
+            "publicKey": "11111111111111111111111111111111"
+          }
+        }
+      ],
+      "arguments": [
+        {
+          "kind": "instructionArgumentNode",
+          "name": "discriminator",
+          "defaultValueStrategy": "omitted",
+          "type": {
+            "kind": "fixedSizeTypeNode",
+            "size": 8,
+            "type": {
+              "kind": "bytesTypeNode"
+            }
+          },
+          "defaultValue": {
+            "kind": "bytesValueNode",
+            "data": "c1ccbf370ad07b0b",
+            "encoding": "base16"
+          }
+        },
+        {
+          "kind": "instructionArgumentNode",
+          "name": "keyIndex",
+          "docs": [
+            "Index of the key to remove from ops_keys."
+          ],
+          "type": {
+            "kind": "numberTypeNode",
+            "format": "u8",
+            "endian": "le"
+          }
+        }
+      ],
+      "discriminators": [
+        {
+          "kind": "fieldDiscriminatorNode",
+          "name": "discriminator",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "kind": "instructionNode",
+      "name": "toggleLocationActive",
+      "docs": [
+        "Arguments for the [`ToggleLocationActive`] instruction."
+      ],
+      "accounts": [
+        {
+          "kind": "instructionAccountNode",
+          "name": "admin",
+          "isWritable": false,
+          "isSigner": true,
+          "docs": [
+            "The admin wallet. Must match `state.admin`."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "state",
+          "isWritable": false,
+          "isSigner": false,
+          "docs": [
+            "The CarWashState PDA (verify admin, check cease_ops)."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "location",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The Location PDA to toggle."
+          ]
+        }
+      ],
+      "arguments": [
+        {
+          "kind": "instructionArgumentNode",
+          "name": "discriminator",
+          "defaultValueStrategy": "omitted",
+          "type": {
+            "kind": "fixedSizeTypeNode",
+            "size": 8,
+            "type": {
+              "kind": "bytesTypeNode"
+            }
+          },
+          "defaultValue": {
+            "kind": "bytesValueNode",
+            "data": "8b76a495cd0f94e6",
+            "encoding": "base16"
+          }
+        },
+        {
+          "kind": "instructionArgumentNode",
+          "name": "isActive",
+          "docs": [
+            "The new active flag: 1 = active, 0 = inactive."
+          ],
+          "type": {
+            "kind": "numberTypeNode",
+            "format": "u8",
+            "endian": "le"
+          }
+        }
+      ],
+      "discriminators": [
+        {
+          "kind": "fieldDiscriminatorNode",
+          "name": "discriminator",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "kind": "instructionNode",
+      "name": "updateState",
+      "docs": [
+        "Arguments for the [`UpdateState`] instruction.",
+        "",
+        "Each field is optional -- only provided fields are updated."
+      ],
+      "accounts": [
+        {
+          "kind": "instructionAccountNode",
+          "name": "admin",
+          "isWritable": true,
+          "isSigner": true,
+          "docs": [
+            "The admin wallet (must match `state.admin`)."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "state",
+          "isWritable": true,
+          "isSigner": false,
+          "docs": [
+            "The CarWashState PDA to update."
+          ]
+        },
+        {
+          "kind": "instructionAccountNode",
+          "name": "systemProgram",
+          "isWritable": false,
+          "isSigner": false,
+          "docs": [
+            "The Solana system program (needed for rent normalization)."
+          ],
+          "defaultValue": {
+            "kind": "publicKeyValueNode",
+            "publicKey": "11111111111111111111111111111111"
+          }
+        }
+      ],
+      "arguments": [
+        {
+          "kind": "instructionArgumentNode",
+          "name": "discriminator",
+          "defaultValueStrategy": "omitted",
+          "type": {
+            "kind": "fixedSizeTypeNode",
+            "size": 8,
+            "type": {
+              "kind": "bytesTypeNode"
+            }
+          },
+          "defaultValue": {
+            "kind": "bytesValueNode",
+            "data": "8770d74bf7b935b0",
+            "encoding": "base16"
+          }
+        },
+        {
+          "kind": "instructionArgumentNode",
+          "name": "args",
+          "docs": [
+            "Update parameters."
+          ],
+          "type": {
+            "kind": "definedTypeLinkNode",
+            "name": "updateStateArgs"
+          }
+        }
+      ],
+      "discriminators": [
+        {
+          "kind": "fieldDiscriminatorNode",
+          "name": "discriminator",
+          "offset": 0
+        }
+      ]
+    }
+  ],
+  "definedTypes": [
+    {
+      "kind": "definedTypeNode",
+      "name": "initializeStateArgs",
+      "docs": [
+        "Parameters for initializing the program state."
+      ],
+      "type": {
+        "kind": "structTypeNode",
+        "fields": [
+          {
+            "kind": "structFieldTypeNode",
+            "name": "treasury",
+            "docs": [
+              "The SOL/token destination wallet for wash credit purchases."
+            ],
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "washPriceLamports",
+            "docs": [
+              "Price per single wash credit in lamports."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "claimWindowSeconds",
+            "docs": [
+              "Seconds operators have to claim a pending receipt."
+            ],
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "i64",
+              "endian": "le"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "kind": "definedTypeNode",
+      "name": "updateStateArgs",
+      "docs": [
+        "Optional fields that can be updated on the program state."
+      ],
+      "type": {
+        "kind": "structTypeNode",
+        "fields": [
+          {
+            "kind": "structFieldTypeNode",
+            "name": "treasury",
+            "docs": [
+              "New treasury wallet, if changing."
+            ],
+            "type": {
+              "kind": "optionTypeNode",
+              "item": {
+                "kind": "publicKeyTypeNode"
+              },
+              "prefix": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "washPriceLamports",
+            "docs": [
+              "New wash price in lamports, if changing."
+            ],
+            "type": {
+              "kind": "optionTypeNode",
+              "item": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              },
+              "prefix": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "claimWindowSeconds",
+            "docs": [
+              "New claim window in seconds, if changing."
+            ],
+            "type": {
+              "kind": "optionTypeNode",
+              "item": {
+                "kind": "numberTypeNode",
+                "format": "i64",
+                "endian": "le"
+              },
+              "prefix": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            }
+          },
+          {
+            "kind": "structFieldTypeNode",
+            "name": "ceaseOps",
+            "docs": [
+              "New cease_ops flag, if changing."
+            ],
+            "type": {
+              "kind": "optionTypeNode",
+              "item": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "prefix": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "pdas": [
+    {
+      "kind": "pdaNode",
+      "name": "customerAccount",
+      "docs": [
+        "An anonymous customer profile linked to a wallet.",
+        "",
+        "Stores no personal data -- only the owning wallet and aggregate",
+        "lifetime statistics. Created once per wallet via CreateCustomer."
+      ],
+      "seeds": [
+        {
+          "kind": "constantPdaSeedNode",
+          "type": {
+            "kind": "bytesTypeNode"
+          },
+          "value": {
+            "kind": "bytesValueNode",
+            "data": "637573746f6d6572",
+            "encoding": "base16"
+          }
+        },
+        {
+          "kind": "variablePdaSeedNode",
+          "name": "authority",
+          "docs": [
+            "The wallet public key that owns this customer profile."
+          ],
+          "type": {
+            "kind": "publicKeyTypeNode"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "pdaNode",
+      "name": "locationAccount",
+      "docs": [
+        "A car wash location registered in the program.",
+        "",
+        "Each location has a name, an active/inactive flag, and tracks",
+        "lifetime redemption counts. Locations are created by the admin",
+        "and referenced during wash redemption and claim flows."
+      ],
+      "seeds": [
+        {
+          "kind": "constantPdaSeedNode",
+          "type": {
+            "kind": "bytesTypeNode"
+          },
+          "value": {
+            "kind": "bytesValueNode",
+            "data": "6c6f636174696f6e",
+            "encoding": "base16"
+          }
+        },
+        {
+          "kind": "variablePdaSeedNode",
+          "name": "state",
+          "docs": [
+            "The CarWashState PDA this location belongs to."
+          ],
+          "type": {
+            "kind": "publicKeyTypeNode"
+          }
+        },
+        {
+          "kind": "variablePdaSeedNode",
+          "name": "locationId",
+          "docs": [
+            "The location ID as little-endian bytes (`u64::to_le_bytes()`)."
+          ],
+          "type": {
+            "kind": "arrayTypeNode",
+            "item": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "count": {
+              "kind": "fixedCountNode",
+              "value": 8
+            }
+          }
+        }
+      ]
+    },
+    {
+      "kind": "pdaNode",
+      "name": "operatorAccount",
+      "docs": [
+        "A keyring of authorized operator wallets for a specific location.",
+        "",
+        "Operators are wallets authorized to claim pending wash receipts at",
+        "their assigned location. The admin manages this keyring via",
+        "AddOpsKey / RemoveOpsKey instructions. Operator instructions pass",
+        "a `key_index` argument and the program validates that the signer",
+        "matches `ops_keys[key_index]`.",
+        "",
+        "This is an unsized account because the ops_keys list grows dynamically."
+      ],
+      "seeds": [
+        {
+          "kind": "constantPdaSeedNode",
+          "type": {
+            "kind": "bytesTypeNode"
+          },
+          "value": {
+            "kind": "bytesValueNode",
+            "data": "6f70657261746f72",
+            "encoding": "base16"
+          }
+        },
+        {
+          "kind": "variablePdaSeedNode",
+          "name": "location",
+          "docs": [
+            "The Location PDA this operator set belongs to."
+          ],
+          "type": {
+            "kind": "publicKeyTypeNode"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "pdaNode",
+      "name": "carWashStateAccount",
+      "docs": [
+        "Global program configuration account.",
+        "",
+        "Every non-admin instruction must reference this account to read",
+        "operational parameters (pricing, claim window, pause flag). A single",
+        "singleton account holds all operational config for simplicity.",
+        "",
+        "This is an unsized account because it contains a dynamic list of",
+        "accepted SPL token mints."
+      ],
+      "seeds": [
+        {
+          "kind": "constantPdaSeedNode",
+          "type": {
+            "kind": "bytesTypeNode"
+          },
+          "value": {
+            "kind": "bytesValueNode",
+            "data": "7374617465",
+            "encoding": "base16"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "pdaNode",
+      "name": "receiptAccount",
+      "docs": [
+        "A wash redemption receipt representing a pending, claimed, or expired wash.",
+        "",
+        "Created by RedeemWash when a customer initiates a wash at a location.",
+        "Transitions through a state machine:",
+        "- **Pending (0):** Created, credits escrowed, waiting for operator claim.",
+        "- **Claimed (1):** Operator confirmed the wash via ClaimWash.",
+        "- **Expired (2):** Claim window elapsed, credits returned via CrankExpireWash."
+      ],
+      "seeds": [
+        {
+          "kind": "constantPdaSeedNode",
+          "type": {
+            "kind": "bytesTypeNode"
+          },
+          "value": {
+            "kind": "bytesValueNode",
+            "data": "72656365697074",
+            "encoding": "base16"
+          }
+        },
+        {
+          "kind": "variablePdaSeedNode",
+          "name": "vault",
+          "docs": [
+            "The Vault PDA this receipt belongs to."
+          ],
+          "type": {
+            "kind": "publicKeyTypeNode"
+          }
+        },
+        {
+          "kind": "variablePdaSeedNode",
+          "name": "receiptId",
+          "docs": [
+            "The receipt ID as little-endian bytes (`u64::to_le_bytes()`)."
+          ],
+          "type": {
+            "kind": "arrayTypeNode",
+            "item": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "count": {
+              "kind": "fixedCountNode",
+              "value": 8
+            }
+          }
+        }
+      ]
+    },
+    {
+      "kind": "pdaNode",
+      "name": "vaultAccount",
+      "docs": [
+        "A wash credit vault belonging to a customer.",
+        "",
+        "Tracks available and escrowed credit balances. Credits move from",
+        "`balance` to `escrowed` during redemption (RedeemWash), and are",
+        "removed from `escrowed` upon claim (ClaimWash) or returned to",
+        "`balance` upon expiration (CrankExpireWash)."
+      ],
+      "seeds": [
+        {
+          "kind": "constantPdaSeedNode",
+          "type": {
+            "kind": "bytesTypeNode"
+          },
+          "value": {
+            "kind": "bytesValueNode",
+            "data": "7661756c74",
+            "encoding": "base16"
+          }
+        },
+        {
+          "kind": "variablePdaSeedNode",
+          "name": "owner",
+          "docs": [
+            "The Customer PDA that owns this vault."
+          ],
+          "type": {
+            "kind": "publicKeyTypeNode"
+          }
+        }
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "kind": "errorNode",
+      "name": "operationsPaused",
+      "code": 1367932928,
+      "message": "Operations are paused",
+      "docs": [
+        "All non-admin operations are paused via the cease_ops flag."
+      ]
+    },
+    {
+      "kind": "errorNode",
+      "name": "unauthorized",
+      "code": 1367932929,
+      "message": "Unauthorized access",
+      "docs": [
+        "The signer is not authorized for this action."
+      ]
+    },
+    {
+      "kind": "errorNode",
+      "name": "invalidKeyIndex",
+      "code": 1367932930,
+      "message": "Invalid operator key index",
+      "docs": [
+        "The provided key_index does not correspond to a valid operator key."
+      ]
+    },
+    {
+      "kind": "errorNode",
+      "name": "insufficientCredits",
+      "code": 1367932931,
+      "message": "Insufficient credits in vault",
+      "docs": [
+        "The vault does not have enough credits for the requested operation."
+      ]
+    },
+    {
+      "kind": "errorNode",
+      "name": "locationInactive",
+      "code": 1367932932,
+      "message": "Location is inactive",
+      "docs": [
+        "The target location is not currently active."
+      ]
+    },
+    {
+      "kind": "errorNode",
+      "name": "receiptNotPending",
+      "code": 1367932933,
+      "message": "Receipt is not in pending status",
+      "docs": [
+        "The receipt is not in pending status and cannot be claimed."
+      ]
+    },
+    {
+      "kind": "errorNode",
+      "name": "receiptNotExpired",
+      "code": 1367932934,
+      "message": "Receipt has not expired",
+      "docs": [
+        "The receipt has not yet expired and cannot be cranked."
+      ]
+    },
+    {
+      "kind": "errorNode",
+      "name": "overflow",
+      "code": 1367932935,
+      "message": "Arithmetic overflow",
+      "docs": [
+        "Arithmetic overflow during calculation."
+      ]
+    },
+    {
+      "kind": "errorNode",
+      "name": "invalidQuantity",
+      "code": 1367932936,
+      "message": "Invalid quantity",
+      "docs": [
+        "The provided quantity is invalid (e.g., zero)."
+      ]
+    },
+    {
+      "kind": "errorNode",
+      "name": "adminMismatch",
+      "code": 1367932937,
+      "message": "Admin does not match state admin",
+      "docs": [
+        "The signer does not match the admin stored in program state."
+      ]
+    },
+    {
+      "kind": "errorNode",
+      "name": "receiptIdMismatch",
+      "code": 1367932938,
+      "message": "Receipt ID does not match expected value",
+      "docs": [
+        "The provided receipt ID does not match the expected next receipt ID."
+      ]
+    },
+    {
+      "kind": "errorNode",
+      "name": "operatorKeyMismatch",
+      "code": 1367932939,
+      "message": "Operator key does not match signer",
+      "docs": [
+        "The operator key at the given index does not match the signer."
+      ]
+    },
+    {
+      "kind": "errorNode",
+      "name": "accountRelationshipMismatch",
+      "code": 1367932940,
+      "message": "Account relationship mismatch",
+      "docs": [
+        "Two related accounts reference mismatched on-chain data."
+      ]
+    }
+  ]
+}

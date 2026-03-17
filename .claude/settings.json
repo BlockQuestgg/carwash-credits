@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./tools/cli/.keys/**)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Bash(rm -rf *)"
+    ],
+    "ask": ["Bash(git push *)"]
+  },
+  "deniedTools": [
+    "Bash(curl *)",
+    "Bash(wget *)",
+    "Bash(http *)",
+    "Bash(httpie *)"
+  ]
+}

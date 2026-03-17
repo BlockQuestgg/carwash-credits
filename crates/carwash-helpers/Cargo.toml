@@ -1,0 +1,10 @@
+[package]
+name = "carwash-helpers"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+borsh = { workspace = true }
+sha2 = "0.10"
+solana-pubkey = { workspace = true }
+solana-instruction = { workspace = true }

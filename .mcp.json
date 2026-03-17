@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "earl": {
+      "command": "earl",
+      "args": ["mcp", "stdio", "--mode", "discovery", "--yes"]
+    }
+  }
+}

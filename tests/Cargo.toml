@@ -1,0 +1,18 @@
+[package]
+name = "carwash-tests"
+version.workspace = true
+edition.workspace = true
+
+[dev-dependencies]
+carwash-helpers = { workspace = true }
+litesvm = { workspace = true }
+solana-keypair = { workspace = true }
+solana-signer = { workspace = true }
+solana-message = { workspace = true }
+solana-transaction = { workspace = true }
+solana-instruction = { workspace = true }
+solana-pubkey = { workspace = true }
+solana-clock = { workspace = true }
+borsh = { workspace = true }
+bytemuck = { workspace = true }
+star_frame = { workspace = true }
